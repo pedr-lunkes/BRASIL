@@ -1,242 +1,201 @@
-import subprocess
 import sys
-import random
-import math
-import time
 import numpy as np
 import matplotlib.pyplot as plt
-import signal
+import time
 
-# --- Configurações ---
-LINK_1 = 10.0
-LINK_2 = 10.0
+from robot_solver import RobotSolver
+
+# --- Configurações do Teste ---
 MAX_GENERATIONS = 300   # Se passar disso, considera falha
-POINTS_THRESHOLD = 99
-EXECUTABLE_PATH = "./main" if sys.platform != "win32" else "main.exe"
+POINTS_THRESHOLD = 95   # Se o trajeto for menor que isso, considera sucesso (chegou rápido)
+MAX_TESTS = 200         # Número total de simulações a rodar
 
-MAX_TESTS = 200
-
-# --- Geração de Alvo (Matematicamente Válido) ---
-def generate_valid_target_fk():
-    """ 
-    Gera coordenadas (x,y,z) garantidamente alcançáveis 
-    simulando a postura do robô.
+def run_simulation(sim_id, solver):
     """
-    angle_base = random.uniform(-math.pi, math.pi)
-    angle_shoulder = random.uniform(0, math.pi/2)     
-    angle_elbow = random.uniform(0, math.pi)  
-
-    angle_abs = angle_shoulder - angle_elbow
-
-    r1 = LINK_1 * math.cos(angle_shoulder)
-    z1 = LINK_1 * math.sin(angle_shoulder)
+    Executa uma única simulação headless usando o wrapper RobotSolver.
+    Retorna um dicionário com estatísticas.
+    """
+    # Gera alvo válido 
+    target = solver.generate_valid_target_fk()
     
-    r2 = LINK_2 * math.cos(angle_abs)
-    z2 = LINK_2 * math.sin(angle_abs)
-    
-    r_total = r1 + r2
-    z_total = z1 + z2
-
-    x = r_total * math.cos(angle_base)
-    y = r_total * math.sin(angle_base)
-    
-    return x, y, z_total
-
-# --- Função de Simulação Única ---
-def run_simulation(sim_id):
-    tx, ty, tz = generate_valid_target_fk()
-    
-    try:
-        process = subprocess.Popen(
-            [EXECUTABLE_PATH, str(tx), str(ty), str(tz)],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            bufsize=1
-        )
-    except FileNotFoundError:
-        print("ERRO: Executável 'main' não encontrado. Compile o C++ primeiro!")
+    # Inicia o processo C++
+    if not solver.start_simulation(target):
+        print("Falha crítica ao iniciar executável C++.")
         sys.exit(1)
 
     max_fit_reached = -float('inf')
-    generations_used = 0
-    trajeto = 100
+    gens = 0
+    steps = 100 # Valor inicial alto (pior caso)
     success = False
 
-    # Lê a saída linha por linha
+    # Loop de leitura de dados
     while True:
-        line = process.stdout.readline()
-        if not line:
-            break
+        line = solver.read_line()
+        if not line: 
+            break # Processo morreu inesperadamente
         
-        line = line.strip()
+        data = solver.parse_output_line(line)
+        if not data: 
+            continue
         
-        # Procura pela linha de estatísticas: STATS <gen> <melhor> <media> <tamanho>
-        if line.startswith("STATS"):
-            parts = line.split()
-            if len(parts) >= 5:
-                gen = int(parts[1])
-                fit = float(parts[2])
-                
-                # O tamanho do trajeto está no índice 4
-                trajeto = int(parts[4])
-                
-                max_fit_reached = max(max_fit_reached, fit)
-                generations_used = gen
+        # Monitora estatísticas enviadas pelo C++
+        if data['type'] == 'STATS':
+            gen = data['gen']
+            fit = data['fit']
+            # avg = data['avg'] # Disponível se quiser plotar média
+            steps = data['steps']
+            
+            max_fit_reached = max(max_fit_reached, fit)
+            gens = gen
 
-                # Critério de Vitória (Trajeto pequeno indica que chegou rápido/perto)
-                if trajeto < POINTS_THRESHOLD:
-                    success = True
-                    break
-                
-                # Critério de Parada (Demorou demais)
-                if gen >= MAX_GENERATIONS:
-                    success = False
-                    break
+            # Critério de Vitória: Trajeto curto (robô eficiente)
+            if steps < POINTS_THRESHOLD:
+                success = True
+                break
+            
+            # Critério de Derrota: Estourou tempo limite
+            if gen >= MAX_GENERATIONS:
+                success = False
+                break
     
-    process.terminate()
-    try:
-        process.wait(timeout=0.5)
-    except subprocess.TimeoutExpired:
-        process.kill()
-
+    # Encerra o processo C++
+    solver.stop_simulation()
+    
     return {
         "id": sim_id,
-        "generations": generations_used,
+        "generations": gens,
         "max_fitness": max_fit_reached,
-        "speed": trajeto,
+        "speed": steps,
         "success": success,
-        "target": (tx, ty, tz)
+        "target": target
     }
 
-# --- Main com Plotagem em Tempo Real ---
 def main():
-    print(f"--- Iniciando Benchmarking Headless ---")
-    print(f"Alvo de Sucesso: Trajeto < {POINTS_THRESHOLD}")
-    print(f"Limite de Gerações: {MAX_GENERATIONS}")
+    print(f"--- Iniciando Benchmarking Headless (Modular) ---")
+    print(f"Alvo de Sucesso: Trajeto < {POINTS_THRESHOLD} passos")
+    print(f"Limite: {MAX_GENERATIONS} gerações")
+    print(f"Bateria: {MAX_TESTS} testes")
+    print("Pressione CTRL+C para parar prematuramente.\n")
 
-    # Dados acumulados
-    history_gens = []
-    history_fits = []
-    history_speeds = []
-    history_hit = []
+    # Instancia o wrapper
+    solver = RobotSolver()
+
+    # Listas de Histórico para Plotagem
+    h_gens = []    # Apenas sucessos
+    h_fits = []    # Todos (máximo atingido)
+    h_speeds = []  # Apenas sucessos
+    h_hits = []    # Taxa acumulada (0.0 a 1.0)
+    
     success_count = 0
     total_count = 0
 
-    # Configuração do Matplotlib Interativo
+    # --- Configuração do Matplotlib Interativo ---
     plt.ion()
-    fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(10, 8))
-    fig.canvas.manager.set_window_title('Estatísticas da Simulação Evolutiva')
-    
-    # Layout dos gráficos
+    fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(11, 8))
+    fig.canvas.manager.set_window_title('Estatísticas Evolutivas em Tempo Real')
+
+    # Gráfico 1: Gerações (Eficiência Temporal)
     ax1.set_title("Gerações até o Sucesso")
     ax1.set_ylabel("Gerações")
-    ax1.set_xlabel("Simulação ID")
-    line_gens, = ax1.plot([], [], 'g-o', markersize=4, label='Gerações')
+    line_gens, = ax1.plot([], [], 'g-o', markersize=3, alpha=0.7)
     ax1.grid(True)
 
+    # Gráfico 2: Fitness (Qualidade da Solução)
     ax2.set_title("Fitness Máximo Atingido")
     ax2.set_ylabel("Fitness")
-    ax2.set_xlabel("Simulação ID")
-    line_fits, = ax2.plot([], [], 'b-', alpha=0.6, label='Max Fitness')
-    # Linha de referência do threshold
-    ax2.legend()
+    line_fits, = ax2.plot([], [], 'b-', alpha=0.5)
     ax2.grid(True)
 
-    ax3.set_title("Número de passos utilizados")
-    ax3.set_ylabel("Velocidade")
-    ax3.set_xlabel("Simulação ID")
-    line_speeds, = ax3.plot([], [], 'b-', alpha=0.6, label='Speed')
-    ax3.legend()
+    # Gráfico 3: Velocidade (Eficiência de Movimento)
+    ax3.set_title("Tamanho do Trajeto (Passos)")
+    ax3.set_ylabel("Passos")
+    line_speeds, = ax3.plot([], [], 'r-o', markersize=3, alpha=0.7)
     ax3.grid(True)
 
-    ax4.set_title("Taxa de acerto")
-    ax4.set_ylabel("Acerto (%)")
-    ax4.set_xlabel("Simulação ID")
-    line_hit, = ax4.plot([], [], 'b-', alpha=0.6, label='Acerto (%)')
-    ax4.legend()
-    ax4.grid(False)
+    # Gráfico 4: Taxa de Sucesso (Confiabilidade)
+    ax4.set_title("Taxa de Sucesso Acumulada")
+    ax4.set_ylabel("Sucesso (%)")
+    ax4.set_ylim(0, 105) # Fixo de 0 a 100%
+    line_hits, = ax4.plot([], [], 'k-', linewidth=2)
+    ax4.grid(True)
 
     plt.tight_layout()
 
     try:
-        while True:
-            total_count += 1
+        for i in range(1, MAX_TESTS + 1):
+            total_count = i
             
-            # Roda Simulação
-            result = run_simulation(total_count)
+            # --- Executa Simulação ---
+            result = run_simulation(i, solver)
             
-            # Processa Resultados
+            # --- Processa Dados ---
             status = "SUCESSO" if result['success'] else "FALHA  "
-            print(f"Sim {total_count:03d}: {status} | Gens: {result['generations']:03d} | Fit: {result['max_fitness']:.1f}")
-            
+            print(f"Sim {i:03d}: {status} | Gens: {result['generations']:03d} | Fit: {result['max_fitness']:.0f} | Speed: {result['speed']}")
+
+            # Acumula dados globais
+            h_fits.append(result['max_fitness'])
+
             if result['success']:
                 success_count += 1
-                history_gens.append(result['generations'])
-                history_fits.append(result['max_fitness'])
-                history_speeds.append(result['speed'])
-
-            history_hit.append(success_count/total_count)
-
-            # Atualiza Gráficos a cada simulação
-            line_gens.set_data(range(1, len(history_gens) + 1), history_gens)
-            line_fits.set_data(range(1, len(history_fits) + 1), history_fits)
-            line_speeds.set_data(range(1, len(history_speeds) + 1), history_speeds)
-            line_hit.set_data(range(1, len(history_hit) + 1), history_hit)
-
-            # Ajuste dinâmico dos eixos
-            if history_gens:
-                ax1.set_xlim(0, len(history_gens) + 1)
-                ax1.set_ylim(0, max(history_gens) * 1.1)
+                h_gens.append(result['generations'])
+                h_speeds.append(result['speed'])
             
-            ax2.set_xlim(0, len(history_fits))
-            ax3.set_xlim(0, len(history_speeds))
+            # Taxa de acerto acumulada (em %)
+            hit_rate = (success_count / total_count) * 100
+            h_hits.append(hit_rate)
 
-            ax4.set_xlim(0, len(history_hit))
-            ax4.set_ylim(0, 1)
+            # --- Atualiza Gráficos (Real-time) ---
+            # 1. Gerações (Apenas Sucessos)
+            if h_gens:
+                line_gens.set_data(range(len(h_gens)), h_gens)
+                ax1.set_xlim(0, len(h_gens) + 1)
+                ax1.set_ylim(0, max(h_gens) * 1.1)
 
-            if history_fits:
-                min_f = min(history_fits)
-                max_f = max(history_fits)
-                # Expande margem para ver outliers negativos
+            # 2. Fitness (Todos)
+            line_fits.set_data(range(len(h_fits)), h_fits)
+            ax2.set_xlim(0, len(h_fits) + 1)
+            if h_fits:
+                min_f, max_f = min(h_fits), max(h_fits)
                 margin = (max_f - min_f) * 0.1 if max_f != min_f else 100
                 ax2.set_ylim(min_f - margin, max_f + margin)
 
-            if history_speeds:
-                ax3.set_xlim(0, len(history_speeds) + 1)
-                min_s = min(history_speeds)
-                max_s = max(history_speeds)
+            # 3. Velocidade (Apenas Sucessos)
+            if h_speeds:
+                line_speeds.set_data(range(len(h_speeds)), h_speeds)
+                ax3.set_xlim(0, len(h_speeds) + 1)
+                min_s, max_s = min(h_speeds), max(h_speeds)
                 margin_s = (max_s - min_s) * 0.1 if max_s != min_s else 10
-                # Ajusta o Y para caber os dados de velocidade
                 ax3.set_ylim(max(0, min_s - margin_s), max_s + margin_s)
 
-            # Redesenha e processa eventos da UI
-            fig.canvas.draw()
+            # 4. Taxa de Sucesso (Todos)
+            line_hits.set_data(range(len(h_hits)), h_hits)
+            ax4.set_xlim(0, len(h_hits) + 1)
+
+            # Renderiza
             fig.canvas.flush_events()
 
-            if(total_count == MAX_TESTS): 
-                print(f"\n\n--- Simulação de {MAX_TESTS} testes finalizada ---")
-                break
-                
-
-
     except KeyboardInterrupt:
-        print("\n\n--- Simulação Interrompida pelo Usuário ---")
+        print("\n--- Interrompido pelo Usuário ---")
     
-    # Resumo Final
-    print("\n========= RESUMO FINAL =========")
+    # --- Relatório Final ---
+    print("\n========= RESUMO ESTATÍSTICO =========")
     print(f"Total Simulações: {total_count}")
-    print(f"Sucessos: {success_count} ({(success_count/total_count)*100:.2f}%)" if total_count > 0 else "Sucessos: 0")
+    print(f"Sucessos: {success_count} ({h_hits[-1]:.2f}%)" if h_hits else "Sucessos: 0")
     
-    if history_gens:
-        print(f"Média de Gerações (Sucessos): {np.mean(history_gens):.2f}")
-        print(f"Mediana de Gerações: {np.median(history_gens):.2f}")
-        print(f"Melhor caso: {min(history_gens)} gerações")
-        print(f"Pior caso (com sucesso): {max(history_gens)} gerações")
+    if h_gens:
+        print(f"\n[Eficiência Temporal - Gerações]")
+        print(f"  Média:   {np.mean(h_gens):.2f}")
+        print(f"  Mediana: {np.median(h_gens):.2f}")
+        print(f"  Melhor:  {min(h_gens)}")
+        print(f"  Pior:    {max(h_gens)}")
+        
+        print(f"\n[Eficiência Motora - Passos]")
+        print(f"  Média:   {np.mean(h_speeds):.2f}")
+        print(f"  Melhor:  {min(h_speeds)}")
     
-    print("Mantenha o gráfico aberto para análise...")
-    plt.ioff() # Desliga modo interativo
-    plt.show() # Mantém janela aberta
+    print("\nGráfico mantido aberto. Feche a janela para sair.")
+    plt.ioff()
+    plt.show()
 
 if __name__ == "__main__":
     main()

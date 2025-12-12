@@ -1,0 +1,26 @@
+Total Simulações: 200
+Sucessos: 146 (73.00%)
+
+[Eficiência Temporal - Gerações]
+  Média:   119.98
+  Mediana: 105.00
+  Melhor:  0
+  Pior:    297
+
+[Eficiência Motora - Passos]
+  Média:   88.23
+  Melhor:  3
+
+
+Total Simulações: 200
+Sucessos: 154 (77.00%)
+
+[Eficiência Temporal - Gerações]
+  Média:   94.58
+  Mediana: 75.00
+  Melhor:  0
+  Pior:    300
+
+[Eficiência Motora - Passos]
+  Média:   84.43
+  Melhor:  17

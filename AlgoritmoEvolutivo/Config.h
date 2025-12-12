@@ -24,11 +24,11 @@ struct Config {
     // Limites
     vector<double> baseLmin = {-180.0, 0.0, 0.0};
     vector<double> baseLmax = {180.0, 90.0, 180.0};
-    vector<double> speed = {12.0, 3.0, 6.0};
+    vector<double> speed = {16.0, 4.0, 8.0};
     
     // Mutação
-    double pMutPos = 0.5;          
-    vector<double> mutBase = {0.4, 0.1, 0.2};
+    double pMutPos = 0.5;
+    vector<double> mutBase = {2, 0.5, 1};
     vector<double> incMutBase = {1, 0.25, 0.5};
 
 
