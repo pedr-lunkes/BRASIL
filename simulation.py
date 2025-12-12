@@ -127,26 +127,29 @@ class SolverThread(threading.Thread):
 # --- Funções Auxiliares ---
 def generate_valid_target_fk():
     """ Gera alvo válido via Cinemática Direta """
-    angle_base = random.uniform(-np.pi, np.pi)
-    angle_shoulder = random.uniform(0, np.pi/2)     
-    angle_elbow = random.uniform(0, np.pi)   
+    z = LINK_1 + LINK_2
 
-    angle_abs = angle_shoulder - angle_elbow
-    r1 = LINK_1 * np.cos(angle_shoulder)
-    z1 = LINK_1 * np.sin(angle_shoulder)
-    
-    r2 = LINK_2 * np.cos(angle_abs)
-    z2 = LINK_2 * np.sin(angle_abs)
-    
-    r_total = r1 + r2
-    z_total = z1 + z2
+    while(True):
+        angle_base = random.uniform(-np.pi, np.pi)
+        angle_shoulder = random.uniform(0, np.pi/2)     
+        angle_elbow = random.uniform(0, np.pi)   
 
-    # Converete para coordenadas polares
-    x = r_total * np.cos(angle_base)
-    y = r_total * np.sin(angle_base)
-    z = z_total
-    
-    return (x, y, z)
+        angle_abs = angle_shoulder - angle_elbow
+        
+        z1 = LINK_1 * np.sin(angle_shoulder)
+        z2 = LINK_2 * np.sin(angle_abs)
+        z_total = z1 + z2
+        
+        # Converete para coordenadas polares
+        if z_total > 0.1:
+            r1 = LINK_1 * np.cos(angle_shoulder)
+            r2 = LINK_2 * np.cos(angle_abs)
+            r_total = r1 + r2
+
+            x = r_total * np.cos(angle_base)
+            y = r_total * np.sin(angle_base)
+            
+            return (x, y, z_total)
 
 def draw_text_gl(x, y, text, font, color=(255, 255, 255)):
     text_surf = font.render(text, True, color)
