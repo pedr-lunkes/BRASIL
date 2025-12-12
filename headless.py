@@ -10,9 +10,11 @@ import signal
 # --- Configurações ---
 LINK_1 = 10.0
 LINK_2 = 10.0
-MAX_GENERATIONS = 400   # Se passar disso, considera falha
-POINTS_THRESHOLD = 90
+MAX_GENERATIONS = 300   # Se passar disso, considera falha
+POINTS_THRESHOLD = 99
 EXECUTABLE_PATH = "./main" if sys.platform != "win32" else "main.exe"
+
+MAX_TESTS = 200
 
 # --- Geração de Alvo (Matematicamente Válido) ---
 def generate_valid_target_fk():
@@ -117,7 +119,7 @@ def main():
     history_gens = []
     history_fits = []
     history_speeds = []
-    history_errors = []
+    history_hit = []
     success_count = 0
     total_count = 0
 
@@ -148,10 +150,10 @@ def main():
     ax3.legend()
     ax3.grid(True)
 
-    ax4.set_title("Taxa de erro")
-    ax4.set_ylabel("Erro (%)")
+    ax4.set_title("Taxa de acerto")
+    ax4.set_ylabel("Acerto (%)")
     ax4.set_xlabel("Simulação ID")
-    line_errors, = ax4.plot([], [], 'b-', alpha=0.6, label='Erro (%)')
+    line_hit, = ax4.plot([], [], 'b-', alpha=0.6, label='Acerto (%)')
     ax4.legend()
     ax4.grid(False)
 
@@ -174,13 +176,13 @@ def main():
                 history_fits.append(result['max_fitness'])
                 history_speeds.append(result['speed'])
 
-            history_errors.append(success_count/total_count)
+            history_hit.append(success_count/total_count)
 
             # Atualiza Gráficos a cada simulação
             line_gens.set_data(range(1, len(history_gens) + 1), history_gens)
             line_fits.set_data(range(1, len(history_fits) + 1), history_fits)
             line_speeds.set_data(range(1, len(history_speeds) + 1), history_speeds)
-            line_errors.set_data(range(1, len(history_errors) + 1), history_errors)
+            line_hit.set_data(range(1, len(history_hit) + 1), history_hit)
 
             # Ajuste dinâmico dos eixos
             if history_gens:
@@ -190,7 +192,7 @@ def main():
             ax2.set_xlim(0, len(history_fits))
             ax3.set_xlim(0, len(history_speeds))
 
-            ax4.set_xlim(0, len(history_errors))
+            ax4.set_xlim(0, len(history_hit))
             ax4.set_ylim(0, 1)
 
             if history_fits:
@@ -211,6 +213,11 @@ def main():
             # Redesenha e processa eventos da UI
             fig.canvas.draw()
             fig.canvas.flush_events()
+
+            if(total_count == MAX_TESTS): 
+                print(f"\n\n--- Simulação de {MAX_TESTS} testes finalizada ---")
+                break
+                
 
 
     except KeyboardInterrupt:

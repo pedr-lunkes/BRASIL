@@ -20,7 +20,7 @@ struct Config {
     // Limites
     vector<double> baseLmin = {-180.0, 0.0, 0.0};
     vector<double> baseLmax = {180.0, 90.0, 180.0};
-    double speed = 5;
+    double speed = 4;
     
     // Mutação
     string _mut = "_mut_acu"; 
@@ -32,7 +32,7 @@ struct Config {
     
     // Catástrofe e Seleção
     string _cat = "_cat_dis"; 
-    int minEstagCat = 6;
+    int minEstagCat = 5;
     string _sel = "_sel_rol"; 
 
     // Probabilidades

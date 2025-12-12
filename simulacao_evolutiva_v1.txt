@@ -1,0 +1,70 @@
+Total Simulações: 201 (<90, 400 geracoes max)
+Sucessos: 149 (74.13%)
+Média de Gerações (Sucessos): 170.86
+Mediana de Gerações: 156.00
+Melhor caso: 0 gerações
+Pior caso (com sucesso): 402 gerações
+
+Total Simulações: 200 (<90, 400 geracoes max)
+Sucessos: 143 (71.50%)
+Média de Gerações (Sucessos): 160.11
+Mediana de Gerações: 147.00
+Melhor caso: 0 gerações
+Pior caso (com sucesso): 399 gerações
+
+Total Simulações: 200  (<99, 300 geracoes max)
+Sucessos: 153 (76.50%)
+Média de Gerações (Sucessos): 129.67
+Mediana de Gerações: 123.00
+Melhor caso: 3 gerações
+Pior caso (com sucesso): 297 gerações
+
+
+#ifndef CONFIG_H
+#define CONFIG_H
+
+#include <vector>
+#include <string>
+using namespace std;
+
+struct Config {
+    int nIndv = 100;           
+    int nMortosCat = 95;       
+    double pCat = 0.01;        
+    
+    int nWaypoints = 100;      
+    int nJuntas = 3;
+    int nGenes; // Calculado no construtor
+
+    // Quantidades de gerações que serão mandados para o print (simulador)
+    int printGeracoes = 3;
+    
+    // Limites
+    vector<double> baseLmin = {-180.0, 0.0, 0.0};
+    vector<double> baseLmax = {180.0, 90.0, 180.0};
+    double speed = 5;
+    
+    // Mutação
+    string _mut = "_mut_acu"; 
+    double pMutPos = 0.5;          
+    double mutBase = 0.2;          
+    double incMutBase = 0.5;       
+    double tetoMut = 6.0;      
+    int minEstag = 1;   
+    
+    // Catástrofe e Seleção
+    string _cat = "_cat_dis"; 
+    int minEstagCat = 6;
+    string _sel = "_sel_rol"; 
+
+    // Probabilidades
+    vector<double> listaPNumGene; 
+    vector<double> listaPCadaGene;
+
+    Config(); // Construtor
+};
+
+// Declaração da variável global 'c' (definida no .cpp)
+extern Config c;
+
+#endif
