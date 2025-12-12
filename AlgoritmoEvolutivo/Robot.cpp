@@ -122,12 +122,24 @@ bool verificarColisao(const vector<double>& angulos) {
 /// @return Posições atualizadas após o movimento, respeitando os limites definidos.
 vector<double> move(vector<double> p1, vector<double> v) {
     vector<double> np(p1.size());
-    for (int i = 0; i < v.size(); i++) {
+
+    for (size_t i = 0; i < v.size(); i++) {
         np[i] = p1[i] + v[i];
 
-        if (np[i] < c.baseLmin[i]) np[i] = c.baseLmin[i];
-        if (np[i] > c.baseLmax[i]) np[i] = c.baseLmax[i];
+        if (i == 0) {
+            if(np[i] > 180.0) {
+                np[i] -= 360.0;
+            }
+            if(np[i] < -180.0) {
+                np[i] += 360.0;
+            }
+        } 
+        else {
+            if (np[i] < c.baseLmin[i]) np[i] = c.baseLmin[i];
+            if (np[i] > c.baseLmax[i]) np[i] = c.baseLmax[i];
+        }
     }
+
     return np;
 }
 

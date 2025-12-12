@@ -3,6 +3,7 @@
 #include "Utils.h"
 #include <algorithm>
 #include <numeric>
+#include <cmath>
 
 using namespace std;
 
@@ -18,7 +19,7 @@ Individuo gerarIndividuo() {
     for (int i = 0; i < c.nGenes; i++) {
         vector<double> gene;
         for(int j=0; j<c.nJuntas; j++){
-            gene.push_back(escolherNumReal(-c.speed, c.speed));
+            gene.push_back(escolherNumReal(-c.speed[j], c.speed[j]));
         }
         genoma.push_back(gene);
     }
@@ -50,16 +51,16 @@ Individuo realizarMutacao(Individuo ind) {
         double sinal = escolherZeroUm(c.pMutPos) ? 1.0 : -1.0;
         double mutacao = 0;
 
-        mutacao = sinal * (c.mutBase + c.incMutBase * incAtual);
-
         int r = escolherIndiceDeLista(c.nJuntas);
+
+        mutacao = sinal * (c.mutBase[r] + c.incMutBase[r] * incAtual);
         ind.genoma[idx][r] += mutacao;
 
-        if (ind.genoma[idx][r] < -c.speed) 
-            ind.genoma[idx][r] = -c.speed;
+        if (ind.genoma[idx][r] < -c.speed[r]) 
+            ind.genoma[idx][r] = -c.speed[r];
         
-        if (ind.genoma[idx][r] > c.speed)
-            ind.genoma[idx][r] = c.speed;
+        if (ind.genoma[idx][r] > c.speed[r])
+            ind.genoma[idx][r] = c.speed[r];
     }
     return ind;
 }

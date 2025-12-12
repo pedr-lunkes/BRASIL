@@ -18,7 +18,7 @@ ifeq ($(OS),Windows_NT)
     CLEAN_CMD = if exist $(SRC_DIR)\*.o del /Q $(SRC_DIR)\*.o && if exist $(TARGET_INTERNAL) del /Q $(TARGET_INTERNAL) && if exist $(TARGET_ROOT) del /Q $(TARGET_ROOT)
     
     # Comando de cópia (Windows)
-    COPY_CMD = copy /Y $(TARGET_INTERNAL) $(TARGET_ROOT)
+    COPY_CMD = move /Y $(TARGET_INTERNAL) $(TARGET_ROOT)
     
     PYTHON_CMD = python
 else
@@ -30,8 +30,8 @@ else
     # Comandos de limpeza
     CLEAN_CMD = rm -f $(SRC_DIR)/*.o $(TARGET_INTERNAL) $(TARGET_ROOT)
     
-    # Comando de cópia (Linux/Mac)
-    COPY_CMD = cp $(TARGET_INTERNAL) $(TARGET_ROOT)
+    # Comando de mover (Linux/Mac)
+    COPY_CMD = mv $(TARGET_INTERNAL) $(TARGET_ROOT)
     
     PYTHON_CMD = python3
 endif
