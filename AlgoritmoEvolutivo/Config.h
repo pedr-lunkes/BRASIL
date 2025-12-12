@@ -28,7 +28,7 @@ struct Config {
     
     // Mutação
     double pMutPos = 0.5;
-    vector<double> mutBase = {2, 0.5, 1};
+    vector<double> mutBase = {1, 0.25, 0.5};
     vector<double> incMutBase = {1, 0.25, 0.5};
 
 

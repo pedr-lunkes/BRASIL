@@ -446,7 +446,7 @@ def main(mediator_instance=None):
                 draw_robot(last_point_ik, ghost_mode=False)
 
                 if mediator_instance:
-                    angles_deg = [np.degrees(a) for a in last_point_ik]
+                    angles_deg = [float(np.degrees(a)) for a in last_point_ik]
                     mediator_instance.publish("serial", angles_deg)
 
             # --- UI 2D ---
@@ -466,7 +466,7 @@ def main(mediator_instance=None):
         solver_thread.running = False
         if graph_process.is_alive():
             graph_process.terminate()
-            graph_process.join() # Aguarda finalizar
+            graph_process.kill() 
         pygame.quit()
         print("Encerrado com sucesso.")
 
