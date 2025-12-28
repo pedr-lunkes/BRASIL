@@ -1,14 +1,14 @@
 import tkinter as tk
 
 from mediator import Mediator
-from slider import SliderComponent
-from serial_handler import SerialHandler
+from hand_controller.slider import SliderComponent
+from hand_controller.serial_handler import SerialHandler
 
 
-port = "ttyUSB0"
+port = "/dev/ttyACM0"
 baudrate = 115200
 
-n_sliders = 5
+n_sliders = 2
 servos = [0]*n_sliders
 
 class Main():
@@ -57,7 +57,9 @@ class Main():
             print(f"Unexpected error in update_servo: {e}")
 
     def publish_serial(self):
-        self.mediator.publish("serial", " ".join(str(s) for s in servos))
+        a = " ".join(str(s) for s in servos)
+        self.mediator.publish("serial", a)
+        print(a)
 
 
 if __name__ == "__main__":
